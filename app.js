@@ -2,7 +2,7 @@
 /* =====================================================================
    Mis Lecturas · versión 2
    ===================================================================== */
-const APP_VERSION = '3.1';
+const APP_VERSION = '4.0';
 const STORE = 'mislecturas.v1';      // misma clave que la v1: los datos se migran solos
 const K_PRIOR = 50;                  // páginas a partir de las cuales el libro actual pesa igual que tu historial
 const HALF_LIFE_DAYS = 14;           // una sesión de hace 14 días pesa la mitad que una de hoy
@@ -56,9 +56,7 @@ const startOfDay=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime(
 const addDays=(ms,n)=>{const d=new Date(ms);d.setDate(d.getDate()+n);return d.getTime()};
 const fmtDay=ms=>{const s=new Date(ms).toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'});return s[0].toUpperCase()+s.slice(1)};
 const fmtShort=ms=>new Date(ms).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});
-const fmtSoon=ms=>new Date(ms).toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'});
 const fmtDM=ms=>new Date(ms).toLocaleDateString('es-MX',{day:'numeric',month:'short'});
-const r2=x=>x==null?'':Math.round(x*100)/100;
 const plural=(n,a,b)=>`${n} ${n===1?a:b}`;
 function fmtDur(min){if(min==null||!isFinite(min))return '—';min=Math.round(min);if(min<60)return `${min} min`;
   const h=Math.floor(min/60),m=min%60;return m?`${h} h ${m} min`:`${h} h`}
@@ -109,6 +107,8 @@ const ICON_PATHS={
   flame:'<path d="M12 3c.8 3 4.5 4.6 4.5 9.3a4.5 4.5 0 0 1-9 0c0-2.2 1-3.4 2.1-4.4.1 1.9 1 3 2.1 3.2C11 8.5 11 5.8 12 3z"/>',
   plus:'<path d="M12 5v14"/><path d="M5 12h14"/>',
   back:'<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  camera:'<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/>',
+  scan:'<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M7.5 8.5v7"/><path d="M10.5 8.5v7"/><path d="M13 8.5v7"/><path d="M16.5 8.5v7"/>',
   home:'<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z"/>',
   calendar:'<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16"/><path d="M8.5 3.5v4"/><path d="M15.5 3.5v4"/>',
   more:'<circle cx="12" cy="12" r="8.5"/><circle class="f" cx="8.3" cy="12" r="1.15"/><circle class="f" cx="12" cy="12" r="1.15"/><circle class="f" cx="15.7" cy="12" r="1.15"/>',
@@ -180,12 +180,27 @@ function yearStats(){
 /* ================= Cronómetro (precisión de segundos) ================= */
 const timerElapsed=()=>{const t=S.timer;if(!t)return 0;return (t.pausedAt||Date.now())-t.startedAt-t.pausedTotal};
 function startTimer(bookId){
-  if(S.timer){if(S.timer.bookId===bookId){go('#/leer');return}
-    const ob=bookById(S.timer.bookId);
-    if(!confirm(`Ya tienes una lectura en curso${ob?' de “'+ob.title+'”':''}. ¿Descartarla y empezar esta?`))return}
+  if(S.timer){
+    if(S.timer.bookId===bookId){if(S.timer.pausedAt){togglePause()}go('#/leer');return}   // reanudar la misma sesión
+    return askSwitch(bookId)}
   const b=bookById(bookId);
   if(b&&b.status==='toread'){b.status='reading';b.startedAt=Date.now();S.rev++}
   S.timer={bookId,startedAt:Date.now(),pausedTotal:0,pausedAt:null};persist();haptic(12);go('#/leer');
+}
+// Hay una sesión corriendo en otro libro: no se pierde tiempo por accidente.
+function askSwitch(newId){
+  const t=S.timer,ob=bookById(t.bookId),nb=bookById(newId);
+  const f=openDialog(`<h2>Tienes una sesión en curso</h2>
+    <p class="muted">${esc(ob?ob.title:'Otro libro')} · ${fmtClock(timerElapsed())}${t.pausedAt?' (en pausa)':''}</p>
+    <div class="switch-opts">
+      <button type="button" class="btn primary block" data-sw="save">Guardar esa sesión y empezar ${esc(nb?nb.title:'este libro')}</button>
+      <button type="button" class="btn block" data-sw="keep">Seguir con ${esc(ob?ob.title:'la sesión actual')}</button>
+      <button type="button" class="btn ghost block" data-sw="discard">Descartar esa sesión y empezar este libro</button></div>`,null,{bare:true});
+  f.querySelector('.switch-opts').addEventListener('click',e=>{const b=e.target.closest('[data-sw]');if(!b)return;const k=b.dataset.sw;dlg.close();
+    if(k==='keep')setTimeout(()=>go('#/leer'),30);
+    else if(k==='discard'){if(confirm('¿Descartar la sesión sin guardarla? Ese tiempo no se registrará.')){S.timer=null;persist();setTimeout(()=>startTimer(newId),30)}}
+    else setTimeout(()=>{const tt=S.timer;if(!tt)return startTimer(newId);if(!tt.pausedAt){tt.pausedAt=Date.now();persist()}
+      openSessionDialog({bookId:tt.bookId,start:tt.startedAt,seconds:Math.max(1,Math.round(timerElapsed()/1000)),fromTimer:true,after:()=>startTimer(newId)})},30)});
 }
 function togglePause(){const t=S.timer;if(!t)return;
   if(t.pausedAt){t.pausedTotal+=Date.now()-t.pausedAt;t.pausedAt=null}else t.pausedAt=Date.now();persist();render()}
@@ -196,17 +211,18 @@ function discardTimer(){if(confirm('¿Descartar esta lectura sin guardarla?')){S
 /* ================= Diálogos ================= */
 const dlg=$('#dlg');
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
-function openDialog(html,onSubmit,{submit='Guardar',danger=null,onCancel=null,cancel='Cancelar',bare=false}={}){
+function openDialog(html,onSubmit,{submit='Guardar',danger=null,onCancel=null,cancel='Cancelar',bare=false,extra=null}={}){
   const f=$('#dlgForm');
   if(bare){f.innerHTML=html+`<div class="dlg-actions"><span class="sp"></span><button type="button" class="btn ghost" id="dlgCancel">Cerrar</button></div>`;
     f.onsubmit=e=>e.preventDefault();$('#dlgCancel').onclick=()=>dlg.close();dlg.showModal();return f}
   f.innerHTML=html+`<p class="err" id="dlgErr" hidden></p><div class="dlg-actions">
-    ${danger?`<button type="button" class="btn danger" id="dlgDanger">${esc(danger.label)}</button>`:''}<span class="sp"></span>
-    <button type="button" class="btn ghost" id="dlgCancel">${esc(cancel)}</button><button type="submit" class="btn primary">${esc(submit)}</button></div>`;
+    ${danger?`<button type="button" class="btn danger" id="dlgDanger">${esc(danger.label)}</button>`:''}${extra?`<button type="button" class="btn ghost" id="dlgExtra">${esc(extra.label)}</button>`:''}<span class="sp"></span>
+    ${cancel?`<button type="button" class="btn ghost" id="dlgCancel">${esc(cancel)}</button>`:''}<button type="submit" class="btn primary">${esc(submit)}</button></div>`;
   f.onsubmit=e=>{e.preventDefault();const r=onSubmit(new FormData(f));
     if(typeof r==='string'){const er=$('#dlgErr');er.textContent=r;er.hidden=false;er.scrollIntoView({block:'nearest'});return}dlg.close()};
-  $('#dlgCancel').onclick=()=>{dlg.close();onCancel&&onCancel()};
+  if(cancel)$('#dlgCancel').onclick=()=>{dlg.close();onCancel&&onCancel()};
   if(danger)$('#dlgDanger').onclick=()=>{if(danger.run()!==false)dlg.close()};
+  if(extra)$('#dlgExtra').onclick=()=>{dlg.close();setTimeout(extra.run,30)};
   dlg.showModal();return f;
 }
 const coverImg=(url,cls='cover',b=null)=>url?`<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer"${b?` style="--bk:var(--bk${hueOf(b)})"`:''}>`
@@ -227,7 +243,8 @@ function openBookDialog(id,{status='reading'}={}){
       <label>Buscar por título o ISBN<input id="bkQ" placeholder="Título o ISBN (10 o 13 dígitos)" autocomplete="off" enterkeyhint="search"></label>
       <button type="button" class="btn" id="bkGo">Buscar</button>
     </div>
-    <div id="bkRes"></div>
+    <button type="button" class="btn ghost scanbtn" id="bkScan">${icon('scan')}Escanear código de barras</button>
+    <div id="bkRes" role="status" aria-live="polite"></div>
     <div class="pick">${coverImg(b?.cover,'cover')}<div style="flex:1">
       <label>Título<input name="title" maxlength="200" value="${esc(b?.title)}" autocomplete="off"></label>
       <label>Autor (opcional)<input name="author" maxlength="120" value="${esc(b?.author)}" autocomplete="off"></label></div></div>
@@ -260,35 +277,111 @@ function openBookDialog(id,{status='reading'}={}){
     changed();
   },{submit:b?'Guardar':'Agregar libro'});
   let results=[];
+  const isbnIn=f.elements.isbn,msg=$('#isbnMsg'),box=$('#bkRes'),q=$('#bkQ');
+  const userIsbn=()=>normalizeIsbn(isbnIn.value);
+  // Completa los campos con un resultado. Si la persona ya escribió un ISBN válido, se CONSERVA (es su edición).
   const fill=r=>{f.elements.title.value=r.title;f.elements.author.value=r.author||'';if(r.pages)f.elements.end.value=r.pages;
-    if(r.isbn)f.elements.isbn.value=r.isbn;f.elements.cover.value=r.cover||'';
-    f.querySelector('.pick').firstElementChild.outerHTML=coverImg(r.cover,'cover')};
-  const msgFor=res=>res.invalidIsbn?'Ese ISBN no es válido. Revisa los dígitos.'
-    :res.failed?(navigator.onLine?'El servicio de búsqueda no respondió. Intenta en un minuto o escribe los datos.':'Sin internet. Puedes escribir los datos a mano.')
-    :'No encontré ese libro. Puedes escribir los datos a mano.';
+    const mine=userIsbn();if(!mine&&r.isbn)isbnIn.value=r.isbn;f.elements.cover.value=r.cover||'';
+    f.querySelector('.pick').firstElementChild.outerHTML=coverImg(r.cover,'cover');return !!(mine&&(!r.isbn||mine!==r.isbn))};
+  const state=(kind,html)=>{box.innerHTML=`<div class="st st-${kind}">${kind==='load'?'<span class="spin" aria-hidden="true"></span>':kind==='ok'?icon('check','ic-sage'):kind==='err'||kind==='off'?icon('warn','ic-accent'):icon('book')}<div>${html}</div></div>`};
+  const OFFLINE='<b>Sin conexión.</b> Buscar libros necesita internet. Puedes escribir los datos a mano y guardar; todo lo demás funciona sin conexión.';
+  const notFoundIsbn=n=>`<b>No encontré el ISBN ${n} en los catálogos.</b> Lo dejé en el campo ISBN para que se guarde con tu edición. Prueba buscando por título:<button type="button" class="btn sm inline" data-title-search>Buscar por título</button>`;
+  const showResults=(res,label)=>{results=res.items;
+    if(res.invalidIsbn)return state('err','<b>Ese ISBN no es válido.</b> Revisa los dígitos: el último se calcula con los demás, así que un número mal escrito se detecta.');
+    if(res.failed)return state(navigator.onLine?'err':'off',navigator.onLine?'<b>El servicio de búsqueda no respondió.</b> Intenta en un minuto o escribe los datos a mano.':OFFLINE);
+    if(!results.length)return label?state('none',notFoundIsbn(label)):state('none','<b>No encontré resultados.</b> Prueba con menos palabras (solo el título) o escribe los datos a mano.');
+    box.innerHTML=(label?`<p class="muted sm keepnote">No apareció tu edición exacta. Si eliges uno, conservo tu ISBN ${label}.</p>`:'')+results.map((r,i)=>`<button type="button" class="result" data-pick="${i}">${coverImg(r.cover,'thumb')}
+        <span><b>${esc(r.title)}</b><br><span class="muted sm">${esc(r.author||'Autor desconocido')}${r.pages?' · '+r.pages+' págs':''}</span></span></button>`).join('')};
   const run=async()=>{
-    const q=cleanText($('#bkQ').value,120);if(q.length<2)return;
-    const box=$('#bkRes');box.innerHTML='<p class="muted sm">Buscando…</p>';
-    const res=await searchBooks(q);results=res.items;
-    box.innerHTML=results.length?results.map((r,i)=>`<button type="button" class="result" data-pick="${i}">${coverImg(r.cover,'thumb')}
-        <span><b>${esc(r.title)}</b><br><span class="muted sm">${esc(r.author||'Autor desconocido')}${r.pages?' · '+r.pages+' págs':''}</span></span></button>`).join('')
-      :`<p class="muted sm">${msgFor(res)}</p>`;
+    const text=cleanText(q.value,120);if(text.length<2){q.focus();return}
+    if(!navigator.onLine)return state('off',OFFLINE);
+    const asIsbn=looksLikeIsbn(text)?normalizeIsbn(text):null;
+    if(looksLikeIsbn(text)&&!asIsbn)return showResults({items:[],invalidIsbn:true});
+    if(asIsbn)isbnIn.value=asIsbn;                 // el ISBN que escribió se guarda aunque no aparezca
+    state('load','Buscando…');
+    const res=await searchBooks(text);showResults(res,asIsbn&&!res.items.length?asIsbn:null);
   };
   $('#bkGo').onclick=run;
-  $('#bkQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();run()}});
-  $('#bkRes').addEventListener('click',e=>{const el=e.target.closest('[data-pick]');if(!el)return;const r=results[+el.dataset.pick];if(!r)return;
-    fill(r);$('#bkRes').innerHTML=`<p class="ok inl">${icon('check','ic-sage')}Datos cargados. Revisa la página final.</p>`});
-  // ISBN escrito directamente en su campo → se buscan y completan los datos solos
-  let lastIsbn='';const isbnIn=f.elements.isbn,msg=$('#isbnMsg');
-  const lookup=async()=>{const n=normalizeIsbn(isbnIn.value);
-    if(!n){msg.hidden=!(isbnIn.value.replace(/[^0-9Xx]/g,'').length>=10);msg.textContent='Ese ISBN no es válido. Revisa los dígitos.';return}
-    if(n===lastIsbn)return;lastIsbn=n;msg.hidden=false;msg.textContent='Buscando datos del ISBN…';
+  q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();run()}});
+  box.addEventListener('click',e=>{
+    if(e.target.closest('[data-title-search]')){q.value='';q.placeholder='Escribe el título, por ejemplo: La tregua';q.focus();box.innerHTML='';return}
+    const el=e.target.closest('[data-pick]');if(!el)return;const r=results[+el.dataset.pick];if(!r)return;
+    const kept=fill(r);state('ok',kept?`<b>Datos cargados.</b> Conservé tu ISBN ${userIsbn()}. Revisa la página final: tu edición puede tener otro número de páginas.`:'<b>Datos cargados.</b> Revisa la página final.')});
+  // ISBN escrito (o escaneado) en su campo → se buscan y completan los datos solos
+  let lastIsbn='';
+  const isbnMsg=(kind,html)=>{msg.hidden=false;msg.className='help st-'+kind;msg.innerHTML=html};
+  const lookup=async()=>{const n=userIsbn();
+    if(!n){if(isbnIn.value.replace(/[^0-9Xx]/g,'').length>=10)isbnMsg('err','Ese ISBN no es válido. Revisa los dígitos.');else msg.hidden=true;return}
+    if(n===lastIsbn)return;lastIsbn=n;isbnIn.value=n;
+    if(!navigator.onLine)return isbnMsg('off','ISBN válido y guardado. Sin conexión no puedo buscar sus datos: escríbelos a mano.');
+    isbnMsg('load','Buscando datos del ISBN…');
     const res=await searchBooks(n);
-    if(res.items.length){fill(res.items[0]);isbnIn.value=n;msg.innerHTML=`<span class="ok inl">${icon('check','ic-sage')}Datos completados. Revisa la página final.</span>`}
-    else msg.textContent=msgFor(res)};
+    if(res.items.length){fill(res.items[0]);isbnMsg('ok',`${icon('check','ic-sage')} Datos completados. Revisa la página final.`)}
+    else if(res.failed)isbnMsg('err','El servicio de búsqueda no respondió. Tu ISBN quedó guardado; intenta en un minuto o escribe los datos.');
+    else{isbnMsg('none',`No encontré este ISBN en los catálogos. Quedó guardado con tu libro. <button type="button" class="btn sm inline" data-title-search2>Buscar por título</button>`)}};
   isbnIn.addEventListener('input',()=>{const len=isbnIn.value.replace(/[^0-9Xx]/g,'').length;if(len===10||len===13)lookup();else msg.hidden=true});
   isbnIn.addEventListener('change',lookup);
+  msg.addEventListener('click',e=>{if(e.target.closest('[data-title-search2]')){q.value='';q.placeholder='Escribe el título, por ejemplo: La tregua';q.scrollIntoView({block:'center'});q.focus()}});
+  // Escáner: la cámara se pide SOLO al tocar este botón
+  $('#bkScan').onclick=()=>openScanner(code=>{isbnIn.value=code;lastIsbn='';lookup()});
 }
+
+/* ================= Escáner de código de barras (ISBN = EAN-13 que empieza con 978/979) =================
+   1) BarcodeDetector del sistema si existe (Chrome en Android).
+   2) Si no, ZXing incluido en la app (zxing.min.js, se carga solo al abrir el escáner; sin internet).
+   3) Respaldo: tomar una foto del código. La cámara se pide únicamente al tocar "Escanear". */
+let zxingP=null;
+function loadZXing(){if(window.ZXing)return Promise.resolve(window.ZXing);
+  if(!zxingP)zxingP=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='zxing.min.js';sc.onload=()=>ok(window.ZXing);sc.onerror=()=>{zxingP=null;ko(new Error('ZXING_LOAD'))};document.head.appendChild(sc)});
+  return zxingP}
+async function makeDecoder(){
+  try{if('BarcodeDetector' in window){const fm=await BarcodeDetector.getSupportedFormats();if(fm.includes('ean_13')){const d=new BarcodeDetector({formats:['ean_13']});
+    return {kind:'native',decode:async src=>{const r=await d.detect(src);return r.length?r[0].rawValue:null}}}}}catch(_){}
+  const Z=await loadZXing();const reader=new Z.MultiFormatReader();const hints=new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13]);hints.set(Z.DecodeHintType.TRY_HARDER,true);reader.setHints(hints);
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  return {kind:'zxing',decode:async src=>{const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;if(!w||!h)return null;
+    const sc=Math.min(1,1280/Math.max(w,h));cv.width=Math.round(w*sc);cv.height=Math.round(h*sc);cx.drawImage(src,0,0,cv.width,cv.height);
+    try{const lum=new Z.HTMLCanvasElementLuminanceSource(cv);return reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(lum))).getText()}catch(_){return null}}};
+}
+const isbnFromCode=c=>{const s=String(c||'').replace(/\D/g,'');return /^97[89]\d{10}$/.test(s)?normalizeIsbn(s):null};
+function openScanner(onCode){
+  const sd=$('#scanDlg');let stream=null,timer=null,dec=null,done=false;
+  sd.innerHTML=`<div class="scan"><div class="scan-h"><h2>Escanear ISBN</h2><button type="button" class="iconbtn" data-close aria-label="Cerrar escáner">${icon('plus','x')}</button></div>
+    <div class="scan-v"><video playsinline muted aria-label="Vista de la cámara"></video><div class="scan-frame" aria-hidden="true"></div></div>
+    <p class="scan-s" role="status">Apunta al código de barras de la contraportada (el que empieza con 978 o 979).</p>
+    <div class="btns two"><label class="btn"><input type="file" accept="image/*" capture="environment" hidden>${icon('camera')}Tomar foto</label>
+    <button type="button" class="btn" data-close>Escribir a mano</button></div></div>`;
+  const video=sd.querySelector('video'),status=sd.querySelector('.scan-s'),file=sd.querySelector('input[type=file]');
+  const say=t=>{status.textContent=t};
+  const stop=()=>{done=true;clearInterval(timer);timer=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}};
+  const close=()=>{stop();sd.close();document.removeEventListener('visibilitychange',onVis)};
+  const found=code=>{const n=isbnFromCode(code);
+    if(!n){say('Ese código no es un ISBN. Busca el que empieza con 978 o 979 (no el del precio).');return false}
+    haptic(15);close();onCode(n);return true};
+  const onVis=()=>{if(document.hidden)close()};document.addEventListener('visibilitychange',onVis);
+  sd.querySelectorAll('[data-close]').forEach(b=>b.onclick=close);
+  sd.addEventListener('cancel',e=>{e.preventDefault();close()},{once:true});
+  file.onchange=async()=>{const fl=file.files[0];file.value='';if(!fl)return;say('Leyendo la foto…');
+    try{dec=dec||await makeDecoder();const img=new Image();img.src=URL.createObjectURL(fl);await img.decode();
+      const code=await dec.decode(img);URL.revokeObjectURL(img.src);
+      if(!code)say('No pude leer el código en la foto. Acércate, que el código ocupe casi todo el ancho y haya buena luz.');else found(code)}
+    catch(e){safeLog('scan',e);say('No pude leer la foto. Intenta de nuevo o escribe el ISBN a mano.')}};
+  sd.showModal();
+  (async()=>{
+    try{dec=await makeDecoder()}catch(e){safeLog('scan',e);say('No pude iniciar el lector. Puedes escribir el ISBN a mano.');return}
+    if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){say('Este navegador no permite usar la cámara en vivo. Usa “Tomar foto”.');return}
+    say('Pidiendo permiso para usar la cámara…');
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}
+    catch(e){safeLog('camera',{name:e&&e.name});say(e&&e.name==='NotAllowedError'?'Sin permiso de cámara. Puedes usar “Tomar foto” o escribir el ISBN; el permiso se cambia en los ajustes del navegador.':'No pude abrir la cámara. Usa “Tomar foto” o escribe el ISBN.');return}
+    if(done){stop();return}
+    video.srcObject=stream;try{await video.play()}catch(_){}
+    say('Apunta al código de barras de la contraportada (el que empieza con 978 o 979).');
+    let busy=false;timer=setInterval(async()=>{if(busy||done||video.readyState<2)return;busy=true;
+      try{const c=await dec.decode(video);if(c)found(c)}catch(_){}busy=false},dec.kind==='native'?180:320);
+  })();
+}
+
 // Búsqueda pública de libros: Google Books y, de respaldo, Open Library. Ninguna usa tu cuenta ni tu token;
 // solo se envía el título o ISBN que escribes. Si una fuente falla o no encuentra nada, se intenta la otra.
 async function fetchJson(url){
@@ -361,15 +454,31 @@ function openSessionDialog(o){
     const total=m*60+sc;if(total<1||total>86400)return 'Escribe cuánto tiempo leíste (entre 0:01 y 24 horas).';
     const st=new Date(`${d}T${tm||'00:00'}`).getTime();if(isNaN(st))return 'Revisa la fecha y la hora.';
     const note=cleanMultiline(fd.get('note'),1000);
-    if(ed)Object.assign(ed,{fromPage:f,toPage:t,seconds:total,start:st,note});
-    else{S.sessions.push({id:uid(),bookId:b.id,start:st,seconds:total,fromPage:f,toPage:t,manual:!o.fromTimer,note});
-      if(b.status==='toread'){b.status='reading';b.startedAt=st}
-      if(o.fromTimer){S.timer=null;location.hash='#/libro/'+b.id}}
-    const reachedEnd=!ed&&t>=b.endPage&&b.status==='reading';
-    changed();haptic(10);toast(ed?'Sesión actualizada':`Guardado · ${t-f+1} págs · ${fmtHMS(total)}`);
-    if(reachedEnd)setTimeout(()=>openFinishDialog(b.id,true),50);
+    if(ed){Object.assign(ed,{fromPage:f,toPage:t,seconds:total,start:st,note});changed();haptic(10);toast('Sesión corregida');return}
+    // Foto "antes" con la MISMA función de predicción de siempre, para el resumen
+    const pb=predict(b),before={pct:progress(b),page:Math.max(currentPage(b),b.startPage-1),rem:pb.remMin};
+    const sid=uid();S.sessions.push({id:sid,bookId:b.id,start:st,seconds:total,fromPage:f,toPage:t,manual:!o.fromTimer,note});
+    if(b.status==='toread'){b.status='reading';b.startedAt=st}
+    if(o.fromTimer){S.timer=null;location.hash='#/libro/'+b.id}
+    changed();haptic(10);
+    setTimeout(()=>openSessionSummary(sid,before,{after:o.after}),60);
   },{submit:'Guardar',danger:ed?{label:'Eliminar',run:()=>{if(!confirm('¿Eliminar esta sesión?'))return false;
       S.sessions=S.sessions.filter(s=>s.id!==ed.id);changed()}}:null});
+}
+
+/* ---------- Resumen al terminar una sesión ---------- */
+function openSessionSummary(sid,before,{after}={}){
+  const s=S.sessions.find(x=>x.id===sid);if(!s)return;const b=bookById(s.bookId);if(!b)return;
+  const p=predict(b),pctB=Math.round(before.pct*100),pctA=Math.round(progress(b)*100),pages=pagesOf(s),reachedEnd=s.toPage>=b.endPage&&b.status==='reading';
+  const f=openDialog(`<div class="sum-h">${icon('check','ic-sage')}<h2>Sesión guardada</h2></div><p class="muted">${esc(b.title)}</p>
+    <div class="statline big3 sum"><div><b>${fmtHMS(s.seconds)}</b><span>Tiempo leído</span></div><div><b>+${pages}</b><span>${pages===1?'Página':'Páginas'}</span></div><div><b>${fmtPace(s.seconds/60/pages).replace(' min/pág','').replace(' s/pág',' s')}</b><span>min por pág.</span></div></div>
+    <div class="sum-prog"><div class="list-item"><span>Progreso</span><b class="num">${pctB}% → ${pctA}%</b></div>
+      <div class="bar dual"><span class="was" style="width:${pctB}%"></span><span class="now" style="width:${pctA}%"></span></div>
+      <p class="muted sm">Pág. ${s.fromPage}–${s.toPage} de ${b.endPage}${reachedEnd?' · ¡llegaste al final!':p.remMin!=null?` · te faltan ~${fmtDur(p.remMin)}${before.rem!=null&&Math.round(before.rem)!==Math.round(p.remMin)?` (antes ~${fmtDur(before.rem)})`:''}`:''}</p></div>
+    ${s.note?`<p class="note-q">${esc(s.note)}</p>`:`<label>Nota (opcional)<textarea name="note" maxlength="1000" rows="2" placeholder="Una frase o idea para recordar"></textarea></label>`}`,
+  fd=>{const nt=cleanMultiline(fd.get('note'),1000);if(nt&&!s.note){s.note=nt;changed()}
+    if(reachedEnd)setTimeout(()=>openFinishDialog(b.id,true),40);else if(after)setTimeout(after,40)},
+  {submit:reachedEnd?'Terminar libro':after?'Continuar':'Listo',cancel:null,extra:{label:'Corregir sesión',run:()=>openSessionDialog({id:sid})}});
 }
 
 /* ---------- Terminar / reseñar ---------- */
@@ -425,32 +534,11 @@ function downloadICS(t){
 /* ================= Gráficas (SVG propio, sin librerías) ================= */
 const CW=340;
 function niceMax(v){if(!(v>0))return 1;const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e}
-const roundTop=(x,y,w,h,r)=>{r=Math.min(r,w/2,h);return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`};
-const roundRight=(x,y,w,h,r)=>{r=Math.min(r,h/2,w);return `M${x},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h-r}Q${x+w},${y+h} ${x+w-r},${y+h}H${x}Z`};
 function chartCard(title,sub,svg,cap,head,rows,style=''){
   return `<div class="card chart" ${style}><h2>${title}</h2>${sub?`<p class="muted sm">${sub}</p>`:''}${svg}
     <p class="cap" data-cap>${esc(cap)}</p>
     <details><summary>Ver datos</summary><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></details></div>`;
-}
-function barChartV(data,yfmt){
-  const H=170,pl=36,pr=6,pt=12,pb=24,w=CW-pl-pr,h=H-pt-pb;
-  const max=niceMax(Math.max(0,...data.map(d=>d.value)));const slot=w/data.length,bw=Math.max(4,slot-2);
-  let g='';
-  for(const t of [0,.5,1]){const y=pt+h-h*t;g+=`<line class="c-grid" x1="${pl}" x2="${CW-pr}" y1="${y}" y2="${y}"/><text class="c-txt" x="${pl-6}" y="${y+4}" text-anchor="end">${yfmt(max*t)}</text>`}
-  data.forEach((d,i)=>{const x=pl+i*slot+1,bh=h*d.value/max,y=pt+h-bh;
-    if(bh>0)g+=`<path class="c-mark" d="${roundTop(x,y,bw,bh,4)}"/>`;
-    if(d.label)g+=`<text class="c-txt" x="${x+bw/2}" y="${H-6}" text-anchor="middle">${esc(d.label)}</text>`;
-    g+=`<rect class="c-hit" x="${pl+i*slot}" y="0" width="${slot}" height="${H}" data-tip="${esc(d.tip)}"/>`});
-  return `<svg class="svgc" viewBox="0 0 ${CW} ${H}" role="img" aria-label="Gráfica de barras">${g}</svg>`;
-}
-function barChartH(data){
-  const row=42,H=data.length*row+2,vw=64,w=CW-vw;const max=Math.max(...data.map(d=>d.value));let g='';
-  data.forEach((d,i)=>{const y=i*row,bw=Math.max(4,w*d.value/max);
-    g+=`<text class="c-lbl" x="0" y="${y+13}">${esc(d.label.length>40?d.label.slice(0,39)+'…':d.label)}</text>
-      <path class="c-mark" style="fill:var(--bk${d.hue??0})" d="${roundRight(0,y+19,bw,14,4)}"/><text class="c-val" x="${bw+6}" y="${y+30}">${esc(d.valueLabel)}</text>
-      <rect class="c-hit" x="0" y="${y}" width="${CW}" height="${row}" data-tip="${esc(d.tip)}"/>`});
-  return `<svg class="svgc" viewBox="0 0 ${CW} ${H}" role="img" aria-label="Comparación entre libros">${g}</svg>`;
 }
 function lineChart(pts,avg){
   const H=190,pl=40,pr=62,pt=14,pb=26,w=CW-pl-pr,h=H-pt-pb;
@@ -480,31 +568,9 @@ function bookSpeedChart(b){
   return chartCard('Ritmo en este libro','Minutos por página en cada sesión · más abajo, más rápido',
     lineChart(pts,avg),'Toca un punto para ver el detalle.',['Fecha','Páginas','Tiempo','Velocidad','Promedio acumulado'],rows,bkStyle(b));
 }
-function weeklyChart(){
-  const now=new Date();now.setHours(0,0,0,0);now.setDate(now.getDate()-((now.getDay()+6)%7));const thisWeek=now.getTime();
-  const weeks=[];for(let i=11;i>=0;i--)weeks.push(addDays(thisWeek,-7*i));
-  const wk=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
-  const agg=new Map(weeks.map(w=>[w,{p:0,s:0}]));
-  for(const s of S.sessions){const a=agg.get(wk(s.start));if(a){a.p+=pagesOf(s);a.s+=s.seconds}}
-  const data=weeks.map((w,i)=>{const a=agg.get(w);return {value:a.p,label:(11-i)%3===0?fmtDM(w):'',
-    tip:`Semana del ${fmtDM(w)}: ${a.p} págs · ${fmtDur(a.s/60)}`}});
-  return chartCard('Páginas por semana','Últimas 12 semanas',barChartV(data,v=>Math.round(v)),
-    'Toca una barra para ver el detalle.',['Semana','Páginas','Tiempo'],weeks.map(w=>{const a=agg.get(w);return [fmtDM(w),a.p,fmtDur(a.s/60)]}));
-}
-function compareChart(){
-  const list=S.books.map(b=>({b,p:predict(b)})).filter(x=>x.p.P>=10).sort((a,c)=>lastActivity(c.b)-lastActivity(a.b)).slice(0,8)
-    .sort((a,c)=>a.p.avg-c.p.avg);
-  if(list.length<2)return '';
-  const data=list.map(({b,p})=>({hue:hueOf(b),label:b.title,value:p.avg,valueLabel:fmtPaceShort(p.avg),
-    tip:`${b.title}: ${fmtPace(p.avg)} · ${p.P} págs en ${fmtDur(p.M)}`}));
-  return chartCard('Ritmo por libro','Minutos por página · más corto, más rápido',
-    barChartH(data),'Toca un libro para ver el detalle.',['Libro','Velocidad','Páginas','Tiempo'],
-    list.map(({b,p})=>[b.title,fmtPace(p.avg),p.P,fmtDur(p.M)]));
-}
 
 /* ================= Vistas =================
    Criterio: cada dato se entiende en 2 segundos. Etiquetas de una o dos palabras, cifras grandes, nada decorativo. */
-const progRow=(b,pct)=>`<div class="prow"><span>Pág. ${Math.max(currentPage(b),b.startPage-1)} de ${b.endPage}</span><span>${pct}%</span></div>`;
 /* Anillo de progreso (SVG). Se llena con animación al aparecer. */
 function ring(pct,{size=88,stroke=9,cls='',inner=''}={}){
   const r=(size-stroke)/2,c=2*Math.PI*r,p=Math.max(0,Math.min(1,pct||0));
@@ -515,7 +581,6 @@ function ring(pct,{size=88,stroke=9,cls='',inner=''}={}){
     <div class="ring-in">${inner}</div></div>`;
 }
 const greeting=()=>{const h=new Date().getHours();return h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches'};
-const minsLabel=sec=>{const m=Math.floor(sec/60);return m<60?`${m} min`:fmtDur(m)};
 // Meta diaria: cifra principal, barra, y en el pie la racha y lo que falta.
 function todayHero(){
   const g=S.settings.goals,st=streaks(),sec=secondsOnDay(Date.now()),goal=g.dailyMin||0;
@@ -528,7 +593,7 @@ function todayHero(){
       <span class="muted">${!goal?'Sin meta diaria':left?`Te faltan ${left} min`:'Meta cumplida'}</span></div>
   </section>`;
 }
-const ctaLabel=b=>S.timer&&S.timer.bookId===b.id?icon('timer')+'Ver sesión en curso':icon('play')+(currentPage(b)>=b.startPage?'Retomar lectura':'Empezar a leer');
+const ctaLabel=b=>S.timer&&S.timer.bookId===b.id?(S.timer.pausedAt?icon('play')+'Reanudar sesión':icon('timer')+'Ver sesión en curso'):icon('play')+(currentPage(b)>=b.startPage?'Retomar lectura':'Empezar a leer');
 // Libro actual: portada, autor, avance y el botón principal.
 function featuredCard(b){
   const p=predict(b),pct=Math.round(progress(b)*100);
@@ -635,22 +700,10 @@ function viewTimer(){
     </div>
     <button class="btn ghost sm center-btn" data-act="discard">Descartar sesión</button></div>`;
 }
-function goalsCard(){
-  const g=S.settings.goals,st=streaks(),todaySec=secondsOnDay(Date.now()),ys=yearStats();
-  const dP=g.dailyMin?todaySec/60/g.dailyMin:0,yP=g.yearBooks?ys.done/g.yearBooks:0;
-  return `<div class="card goals"><div class="rings">
-    ${g.dailyMin?`<div class="rg">${ring(dP,{size:104,stroke:10,cls:dP>=1?'done':'',inner:`<b>${Math.floor(todaySec/60)}</b><small>de ${g.dailyMin} min</small>`})}<span>Hoy</span></div>`:''}
-    ${g.yearBooks?`<div class="rg">${ring(yP,{size:104,stroke:10,cls:'sage',inner:`<b>${ys.done}</b><small>de ${g.yearBooks}</small>`})}<span>Libros ${ys.y}</span></div>`:''}
-    </div>
-    <div class="statline"><div><b class="inl">${icon('flame','ic-accent')}${st.cur}</b><span>Racha (días)</span></div><div><b>${st.best}</b><span>Mejor racha</span></div>
-      <div><b>${ys.projected!=null?'~'+ys.projected:'—'}</b><span>Libros al año</span></div></div>
-    ${st.cur&&!st.readToday?'<p class="hint center">Lee hoy para mantener tu racha.</p>':''}
-    <div class="btns"><button class="btn" data-act="editGoals">Editar metas</button><button class="btn" data-act="reminder">${icon('bell')}Recordatorio</button></div></div>`;
-}
-/* ================= Estadísticas: flash cards paginadas =================
+/* ================= Estadísticas =================
    Cada tarjeta tiene un único mensaje protagonista, una visualización simple y una frase de contexto
    calculada con tus datos. Debajo, un bloque y acciones que cambian según la tarjeta visible. */
-let statsIdx=0,statsCtx=[];
+let statsIdx=0;
 const DAYS_ES=['domingos','lunes','martes','miércoles','jueves','viernes','sábados'];
 const partOfDay=ms=>{const h=new Date(ms).getHours();return h<12?'mañana':h<19?'tarde':'noche'};
 const pctTxt=(a,b)=>b>0?Math.round((a-b)/b*100):null;
@@ -673,33 +726,9 @@ function statsData(){
   const monthPages=S.sessions.filter(s=>s.start>=monthStart).reduce((a,s)=>a+pagesOf(s),0);
   return {weeks,per,cur,prevAvg,best,p1,p0,tod,monthPages,thisWeek};
 }
-const tag=t=>`<span class="tag">${t}</span>`;
-const CHIP_TONES=['wine','petrol','ochre','sage'];
-function flash(i,n,title,chip,body){
-  return `<section class="flash card chart" role="group" aria-roledescription="tarjeta" aria-label="${i+1} de ${n}: ${title}">
-    <div class="flash-h"><span class="label ${CHIP_TONES[i%4]}">${title}</span>${tag(chip)}</div>${body}</section>`;
-}
-const EYEBROWS=['Insights de hoy','Tu constancia semanal','Tu ritmo','Tu biblioteca'];
 // Barras semanales apiladas por libro: cada tramo usa el color de su libro (el color significa algo).
-function stackedWeeks(D){
-  const H=168,pl=30,pr=4,pt=8,pb=22,w=CW-pl-pr,h=H-pt-pb,max=niceMax(Math.max(1,...D.weeks.map(x=>D.per.get(x).p)));
-  const slot=w/D.weeks.length,bw=Math.max(6,slot-8);let g='';
-  for(const t of [0,.5,1]){const y=pt+h-h*t;g+=`<line class="c-grid" x1="${pl}" x2="${CW-pr}" y1="${y}" y2="${y}"/><text class="c-txt" x="${pl-6}" y="${y+4}" text-anchor="end">${Math.round(max*t)}</text>`}
-  if(D.prevAvg){const y=pt+h-h*D.prevAvg/max;g+=`<line class="c-avgline" x1="${pl}" x2="${CW-pr}" y1="${y}" y2="${y}"/>`}
-  D.weeks.forEach((wk,i)=>{const a=D.per.get(wk),x=pl+i*slot+(slot-bw)/2;let y=pt+h;
-    const segs=[...a.byBook.entries()].sort((p,q)=>q[1]-p[1]);
-    segs.forEach(([bid,pg],k)=>{const sh=h*pg/max,b=bookById(bid),top=k===segs.length-1;
-      const gap=k?2:0;y-=sh;const hh=Math.max(0,sh-gap);
-      if(hh>0)g+=`<path style="fill:var(--bk${b?hueOf(b):0})" d="${top?roundTop(x,y,bw,hh,4):`M${x},${y}h${bw}v${hh}h${-bw}z`}"/>`});
-    if(i===D.weeks.length-1&&a.p)g+=`<rect class="c-now" x="${x-2.5}" y="${pt+h-h*a.p/max-2.5}" width="${bw+5}" height="${h*a.p/max+2.5}" rx="5"/>`;
-    if((11-i)%3===0||i===D.weeks.length-1)g+=`<text class="c-txt${i===D.weeks.length-1?' now':''}" x="${x+bw/2}" y="${H-5}" text-anchor="middle">${i===D.weeks.length-1?'Hoy':fmtDM(wk)}</text>`;
-    const names=segs.map(([bid,pg])=>{const b=bookById(bid);return `${b?b.title:'Libro'} ${pg}`}).join(' · ');
-    g+=`<rect class="c-hit" x="${pl+i*slot}" y="0" width="${slot}" height="${H}" data-tip="${esc(`Semana del ${fmtDM(wk)}: ${a.p} págs${names?' — '+names:''}`)}"/>`});
-  return `<svg class="svgc" viewBox="0 0 ${CW} ${H}" role="img" aria-label="Páginas por semana, últimas 12 semanas">${g}</svg>`;
-}
 /* ================= Insights: mensajes calculados con tus datos =================
    Cada insight aparece solo si hay datos suficientes para afirmarlo. */
-const WD_ES=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 function insightsList(){
   const out=[];if(!S.sessions.length)return out;
   const D=statsData(),now=Date.now(),g=S.settings.goals;
@@ -819,23 +848,15 @@ function viewConstancia(){
       <div class="bar teal"><span style="width:${Math.round(p.avg/mx*100)}%"></span></div></div>`).join('')}</div>
       <p class="cap" data-cap>Barra más corta = lectura más rápida.</p></section>`:''}`;
 }
-function ctxHtml(c){if(!c)return '';
-  return `<div class="ctx card k-${c.kind||'goal'}"${c.act?` data-act="${c.act}"`:''}>${c.kind==='medal'?`<div class="medal">${icon(c.icon)}</div>`:''}
-    <div class="grow">${c.kind==='medal'?`<span class="ctx-h">${esc(c.head)}</span><b>${esc(c.title)}</b>`:`<span class="ctx-k">${esc(c.head)}</span><b>${esc(c.title)}</b>`}<span class="muted sm">${esc(c.text)}</span></div>${c.act?icon('back','chev'):''}</div>
-    <div class="btns two">${c.btns.map(([a,l,ic])=>`<button class="btn" data-act="${a}">${ic?icon(ic):''}${l}</button>`).join('')}</div>`;
-}
 // Carrusel: deslizamiento nativo con snap; puntos y bloque inferior se sincronizan con la tarjeta visible.
 const prefersReduced=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function initDeck(){
   const d=$('#deck');if(!d)return;const cards=[...d.children];
   const step=()=>cards.length>1?cards[1].offsetLeft-cards[0].offsetLeft:d.clientWidth;
   d.scrollLeft=statsIdx*step();
-  const sync=i=>{const cx=$('#statsCtx');if(i===statsIdx&&(!cx||cx.dataset.i==String(i)))return;statsIdx=i;
-    document.querySelectorAll('.dot-b').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-selected',k===i)});
-    const c=$('#statsCtx');if(!c)return;c.innerHTML=ctxHtml(statsCtx[i]);c.dataset.i=i;const eb=$('#deckEyebrow');if(eb)eb.textContent=EYEBROWS[i]||'';
-    c.classList.remove('swap');void c.offsetWidth;if(!prefersReduced())c.classList.add('swap')};
+  const sync=i=>{if(i===statsIdx)return;statsIdx=i;
+    document.querySelectorAll('.dot-b').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-selected',k===i)})};
   let t;d.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>sync(Math.max(0,Math.min(cards.length-1,Math.round(d.scrollLeft/step())))),60)},{passive:true});
-  const cx=$('#statsCtx');if(cx)cx.dataset.i=statsIdx;
 }
 function statsGo(i){const d=$('#deck');if(!d)return;i=+i;const cards=[...d.children];
   d.scrollTo({left:cards[i].offsetLeft-cards[0].offsetLeft,behavior:prefersReduced()?'auto':'smooth'})}
@@ -876,6 +897,9 @@ function viewAccount(){
     ${S.sync.spreadsheetId?`<a class="btn" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(S.sync.spreadsheetId)}">Abrir hoja</a>`:''}</div>
     <button class="btn ghost sm" data-act="disconnect">Desconectar</button>`}
   return `<h3 class="first">Google Drive</h3><div class="card">${g}</div>
+  <h3>Pruebas</h3><div class="group">
+    <button class="row" data-act="feedback">${icon('spark','ic-accent')}<span class="grow"><b>Enviar comentarios</b><span class="muted sm">Reporta un problema o una idea</span></span></button>
+    ${cid?`<button class="row" data-act="invite">${icon('share','ic-accent')}<span class="grow"><b>Invitar testers</b><span class="muted sm">Enlace que deja lista la conexión con Google</span></span></button>`:''}</div>
   <h3>Respaldo</h3><div class="group">
     <button class="row" data-act="export">Descargar respaldo</button><button class="row" data-act="import">Cargar respaldo</button></div>
   <h3>Privacidad</h3><div class="card"><p class="muted sm">Tus datos viven en este teléfono y en tu hoja de Drive. La app solo ve los archivos que ella crea. La búsqueda de libros solo envía el título o ISBN a Google Books y Open Library.</p></div>
@@ -940,7 +964,7 @@ const ACT={
     S.settings.clientId=v;tokenClient=null;persist();render()},
   clearCid:()=>{S.settings.clientId='';tokenClient=null;persist();render()},
   connect:()=>connectGoogle(), syncNow:()=>syncNow(), disconnect:disconnectGoogle,
-  chip:openMore, streakInfo:()=>{const st=streaks(),m0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime();
+  chip:openMore, feedback:openFeedback, invite:()=>shareInvite(), streakInfo:()=>{const st=streaks(),m0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime();
     const days=new Set(S.sessions.filter(x=>x.start>=m0).map(x=>dateKey(x.start))).size;
     openDialog(`<h2>Tu constancia</h2><p class="muted">Cada día con al menos una sesión cuenta.</p>
       <div class="statline big3"><div><b>${st.cur}</b><span>Racha actual</span></div><div><b>${st.best}</b><span>Mejor racha</span></div><div><b>${days}</b><span>Días este mes</span></div></div>
@@ -957,6 +981,55 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   if(el.tagName==='A'&&el.getAttribute('href'))return;e.preventDefault();e.stopPropagation();
   const f=ACT[el.dataset.act];f&&f(el.dataset.id,el)});
+
+/* ================= Testers: invitación, comentarios y estado de conexión ================= */
+const CID_RE=/^[\w.-]{8,180}\.apps\.googleusercontent\.com$/;
+// Enlace de invitación: #cid=<ID de cliente>. El ID de cliente es un identificador PÚBLICO (no es un secreto);
+// el fragmento # no se envía a ningún servidor. Solo se acepta si tiene el formato exacto de un ID de cliente.
+function applyInvite(){
+  const m=/^#cid=([^&]+)$/.exec(location.hash||'');if(!m)return;
+  let v='';try{v=decodeURIComponent(m[1]).trim()}catch(_){}
+  history.replaceState(null,'',location.pathname+location.search+'#/');
+  if(!CID_RE.test(v)){setTimeout(()=>toast('Ese enlace de invitación no es válido',false),300);return}
+  if(window.APP_CONFIG&&APP_CONFIG.GOOGLE_CLIENT_ID){setTimeout(()=>toast('Esta app ya está configurada'),300);return}
+  S.settings.clientId=v;tokenClient=null;persist();
+  setTimeout(()=>toast('Listo: ya puedes conectar Google Drive en Cuenta'),300);
+}
+async function shareInvite(){
+  const cid=clientId();if(!cid)return toast('Primero configura el ID de cliente',false);
+  const url=`${location.origin}${location.pathname}#cid=${encodeURIComponent(cid)}`;
+  const text=`Te invito a probar Mis Lecturas. Abre este enlace en Chrome (Android) o Safari (iPhone) e instálala:\n${url}`;
+  try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);toast('Enlace copiado')}catch(_){toast(url)}
+}
+// Datos técnicos del comentario: versión, tipo de teléfono, si está instalada y el modo. Nada de lectura ni correos.
+function deviceInfo(){const ua=navigator.userAgent||'';
+  const ios=/iPhone|iPad|iPod/.test(ua),v=ios?(/OS (\d+)[._](\d+)/.exec(ua)||[]).slice(1).join('.'):(/Android ([\d.]+)/.exec(ua)||[])[1];
+  const os=ios?`iPhone/iPad (iOS ${v||'?'})`:/Android/.test(ua)?`Android ${v||''}`.trim():'Otro dispositivo';
+  const inst=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone?'app instalada':'navegador';
+  const dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'modo oscuro':'modo claro';
+  return `Mis Lecturas ${APP_VERSION} · ${os} · ${inst} · ${dark}`}
+function openFeedback(){
+  const f=openDialog(`<h2>Enviar comentarios</h2><p class="muted">Cuéntame qué intentabas hacer y qué pasó. Se envía por la app que elijas, con la versión y el tipo de teléfono. No incluye tus libros ni tu correo.</p>
+    <label>¿Qué intentabas hacer y qué pasó?<textarea name="msg" maxlength="1500" rows="4" placeholder="Ej.: quise escanear un ISBN y la cámara no abrió"></textarea></label>
+    <label>¿Cuánto te estorbó?</label><div class="seg">
+      <label class="segopt"><input type="radio" name="sev" value="1"><span>Detalle</span></label>
+      <label class="segopt"><input type="radio" name="sev" value="2" checked><span>Molesto</span></label>
+      <label class="segopt"><input type="radio" name="sev" value="3"><span>No pude seguir</span></label></div>
+    <p class="help">Se agregará: ${esc(deviceInfo())}</p>`,
+  fd=>{const m=cleanMultiline(fd.get('msg'),1500);if(m.length<3)return 'Escribe qué pasó, aunque sea en una línea.';
+    const sev={1:'1 · Detalle',2:'2 · Molesto',3:'3 · No pude seguir'}[fd.get('sev')]||'2 · Molesto';
+    const text=`Comentario de tester\n${deviceInfo()}\nImpacto: ${sev}\n\n${m}`;
+    const cfg=window.APP_CONFIG||{},wa=String(cfg.FEEDBACK_WHATSAPP||'').replace(/\D/g,''),mail=String(cfg.FEEDBACK_EMAIL||'').trim();
+    if(wa){window.open(`https://wa.me/${wa}?text=${encodeURIComponent(text)}`,'_blank','noopener');return}
+    if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){location.href=`mailto:${mail}?subject=${encodeURIComponent('Mis Lecturas · comentario')}&body=${encodeURIComponent(text)}`;return}
+    (async()=>{try{if(navigator.share){await navigator.share({text});toast('Gracias por tu comentario');return}}catch(e){if(e&&e.name==='AbortError')return}
+      try{await navigator.clipboard.writeText(text);toast('Comentario copiado: pégalo en tu chat con quien te invitó')}catch(_){toast('No pude compartir; cópialo a mano',false)}})();
+  },{submit:'Enviar'});
+}
+function renderOnline(){const el=$('#offline');if(el)el.hidden=navigator.onLine}
+window.addEventListener('offline',()=>{renderOnline();toast('Sin conexión: tus registros se guardan en el teléfono',false)});
+window.addEventListener('online',renderOnline);
 
 /* ================= Respaldo (con validación estricta al importar) ================= */
 function exportBackup(){
@@ -1042,12 +1115,14 @@ function openMore(){
     <button type="button" class="row" data-m="add">${icon('plus','ic-accent')}<span class="grow"><b>Agregar libro</b></span></button>
     <button type="button" class="row" data-m="goals">${icon('sliders')}<span class="grow"><b>Ajustar metas</b></span></button>
     <button type="button" class="row" data-m="rem">${icon('bell')}<span class="grow"><b>Recordatorio diario</b></span></button>
+    <button type="button" class="row" data-m="fb">${icon('spark')}<span class="grow"><b>Enviar comentarios</b></span></button>
     <button type="button" class="row" data-m="acct">${icon('user')}<span class="grow"><b>Cuenta y respaldo</b></span></button></div>`,null,{bare:true});
   f.querySelector('.sheet').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;
     if(m==='sync'){if(on){dlg.close();syncNow()}else{dlg.close();go('#/cuenta')}}
     else if(m==='add'){dlg.close();setTimeout(()=>openBookDialog(null,{status:'reading'}),30)}
     else if(m==='goals'){dlg.close();setTimeout(openGoalsDialog,30)}
     else if(m==='rem'){dlg.close();setTimeout(openReminderDialog,30)}
+    else if(m==='fb'){dlg.close();setTimeout(openFeedback,30)}
     else if(m==='acct'){dlg.close();go('#/cuenta')}});
 }
 function connectGoogle(){
@@ -1138,5 +1213,6 @@ async function pullAndMerge(){
 window.addEventListener('online',()=>{syncError=null;if(tokenValid()&&isDirty())syncNow();else renderChip()});
 
 /* ================= Arranque ================= */
-render();
+applyInvite();
+render();renderOnline();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

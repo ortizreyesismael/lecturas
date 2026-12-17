@@ -1,9 +1,9 @@
-# Mis Lecturas: guía de instalación (versión 3)
+# Mis Lecturas: guía de instalación (versión 4)
 
 Son 3 partes y se hacen **una sola vez**. Toma unos 20 minutos. Es más cómodo hacerlo desde una computadora, pero también se puede desde el celular con Chrome.
 
-Archivos de la app (los 13 se suben juntos):
-`index.html`, `app.js`, `config.js`, `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `inter-latin-400-normal.woff2`, `inter-latin-500-normal.woff2`, `inter-latin-600-normal.woff2`, `inter-latin-700-normal.woff2`, `Inter-OFL.txt`
+Archivos de la app (los 15 se suben juntos):
+`index.html`, `app.js`, `config.js`, `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `inter-latin-400-normal.woff2`, `inter-latin-500-normal.woff2`, `inter-latin-600-normal.woff2`, `inter-latin-700-normal.woff2`, `Inter-OFL.txt`, `zxing.min.js`, `zxing-LICENSE.txt`
 
 ---
 
@@ -14,7 +14,7 @@ Archivos de la app (los 13 se suben juntos):
    - Repository name: `lecturas`
    - Elige **Public**. GitHub Pages gratis lo requiere. Lo público es solo el código; **tus datos no**, porque viven en tu celular y en tu Drive.
    - Toca **Create repository**.
-3. En la página del repositorio toca **uploading an existing file**, arrastra o elige los 13 archivos y toca **Commit changes**.
+3. En la página del repositorio toca **uploading an existing file**, arrastra o elige los 15 archivos y toca **Commit changes**.
 4. Ve a **Settings** y luego **Pages**:
    - Source: **Deploy from a branch**
    - Branch: **main**, carpeta **/ (root)** y toca **Save**.
@@ -66,6 +66,62 @@ Esto le permite a la app iniciar sesión con tu Gmail y escribir en tu Drive. Lo
 5. En Chrome toca **⋮** y luego **Agregar a pantalla principal** (o **Instalar app**). Listo: queda con su ícono como cualquier app.
 
 ---
+
+## Novedades de la versión 4
+
+**Agregar libros con menos fricción**
+- **Escanear el código de barras:** en "Agregar libro", toca **Escanear código de barras** y apunta a la contraportada (el código que empieza con 978 o 979). Si la cámara no abre o no tienes permiso, usa **Tomar foto**. La cámara se pide solo al tocar ese botón. En Android se usa el lector de Chrome; si el teléfono no tiene uno (iPhone), la app usa un lector incluido (ZXing, licencia Apache 2.0 en `zxing-LICENSE.txt`) que funciona sin internet.
+- **Tu ISBN se conserva:** si escribes o escaneas un ISBN que no aparece en los catálogos, queda guardado y la app te ofrece **Buscar por título**. Si eliges otra edición, conserva tu ISBN y te recuerda revisar la página final.
+- **Mensajes claros:** ISBN no válido, no encontrado, servicio que no respondió o sin conexión, cada uno con qué hacer.
+
+**Sesiones**
+- **Resumen al terminar:** tiempo leído, páginas avanzadas, progreso antes → después (el tramo en vino es lo que avanzaste) y cuánto te falta ahora. Ahí mismo puedes agregar una nota o **Corregir sesión**.
+- **Cambiar de libro sin perder tiempo:** si tienes una sesión corriendo y empiezas otro libro, la app pregunta: guardar esa sesión y empezar el nuevo, seguir con la actual, o descartarla.
+- **Reanudar:** si dejaste una sesión en pausa, el botón principal dice **Reanudar sesión**.
+- El cálculo de las predicciones no cambió.
+
+**Para testers**
+- **Enviar comentarios** (en Cuenta y en el menú ⋯): incluye la versión, el tipo de teléfono, si está instalada y el modo claro u oscuro. Nunca tus libros ni tu correo.
+- **Invitar testers** (en Cuenta, cuando ya tienes el ID de cliente): comparte un enlace que deja lista la conexión con Google en el teléfono de tu amigo.
+- **Aviso "Sin conexión"** arriba, con qué espera a que vuelva internet.
+
+**Qué necesita internet:** buscar libros y portadas, iniciar sesión con Google y sincronizar con Drive. Todo lo demás, incluido escanear el código, registrar sesiones y ver estadísticas, funciona sin conexión.
+
+### Opcional: configurar `config.js`
+Abre `config.js` en GitHub (ícono de lápiz para editar) y llena lo que quieras:
+- `GOOGLE_CLIENT_ID`: tu ID de cliente (termina en `.apps.googleusercontent.com`). **No es un secreto**: es un identificador público, y lo que protege tu proyecto son los orígenes autorizados y la lista de testers. Así nadie tendrá que escribirlo. Si prefieres no editarlo, usa **Invitar testers**.
+- `FEEDBACK_WHATSAPP` (solo dígitos con lada, ej. `5215512345678`) o `FEEDBACK_EMAIL`: para que los comentarios lleguen directo. Ojo: lo que pongas aquí queda visible en tu repositorio público.
+- Nunca pegues el "secreto del cliente".
+
+### Cómo actualizar a la versión 4
+1. Sube **los 15 archivos** (son 2 más que en la 3.x: `zxing.min.js` y `zxing-LICENSE.txt`).
+2. Confirma en `https://TU-USUARIO.github.io/lecturas/app.js` que diga `APP_VERSION = '4.0'`.
+3. Cierra y abre la app dos veces. En Cuenta debe decir **Mis Lecturas 4.0**. Tus datos y Drive se conservan; no hay migración.
+
+## Etapa de pruebas con testers (2–3 semanas)
+
+**Mensaje para tus testers:** comparte el enlace de **Invitar testers** y pídeles que hagan este guion y te manden comentarios con el botón **Enviar comentarios**:
+
+1. Instalar la app (Android: Chrome → ⋮ → Instalar app · iPhone: Safari → Compartir → Agregar a pantalla de inicio).
+2. Agregar un libro **escaneando** el código de barras.
+3. Agregar otro escribiendo el **título**.
+4. Leer 5 minutos con el **teléfono bloqueado** y terminar la sesión; revisar el resumen.
+5. **Corregir** esa sesión (cambiar la página final).
+6. Empezar otro libro con una sesión en curso y elegir **Guardar y empezar**.
+7. Conectar **Google Drive** y abrir la hoja.
+8. Activar el **recordatorio** diario.
+9. Probar en **modo oscuro**.
+
+**Solo en iPhone, que confirmen explícitamente** (no lo he podido probar en un equipo real):
+- [ ] Desde el ícono instalado, "Conectar con Google" abre la ventana de Google **y regresa a la app** conectada.
+- [ ] El escáner abre la cámara dentro de la app instalada (si no, ¿funciona "Tomar foto"?).
+- [ ] El archivo del recordatorio se abre en el Calendario de Apple y agrega el evento.
+- [ ] El cronómetro sigue contando al bloquear el teléfono 5 minutos.
+- [ ] Tras cerrar la app varios días, sus libros siguen ahí.
+
+**Cómo clasificar lo que llegue:** anota cada comentario en una tabla con *problema · cuántas personas · impacto (1 detalle, 2 molesto, 3 no pude seguir) · teléfono*. Prioridad 1 = impacto 3 o reportado por 3+ personas; prioridad 2 = impacto 2; prioridad 3 = detalles. Con eso decidimos el alcance final de la siguiente versión.
+
+**Qué dejo para después, según lo que digan los testers:** (1) vista de notas y citas por libro para compartir, la que más recomiendo porque ya capturas esos datos; (2) resumen mensual / "Tu año en lectura"; (3) metas flexibles o días de descanso, solo si las metas actuales les frustran.
 
 ## Novedades de la versión 3.1
 
@@ -152,6 +208,8 @@ En la hoja de Drive puedes ver, filtrar y hacer gráficas, pero **no cambies los
 
 - **Permisos:** solo `drive.file`. No lee Gmail, no ve el resto de tu Drive y no pide tu perfil.
 - **Búsqueda de libros:** se hace en Google Books y Open Library sin tu cuenta ni tu token; solo se envía el título o ISBN que escribes. Las portadas solo se aceptan de esos servicios.
+- **Cámara:** se pide solo al tocar "Escanear", la imagen se procesa en el teléfono (no se envía a ningún lado) y la cámara se apaga al cerrar el escáner o salir de la app.
+- **Comentarios:** incluyen versión, tipo de teléfono y modo; nunca tus libros, sesiones ni correo.
 - **Token de acceso:** vive solo en la memoria de la app y dura 1 hora. **Nunca** se guarda en el celular. Al cerrar la app desaparece y Google entrega uno nuevo cuando hace falta. No se usan tokens de larga duración (refresh tokens).
 - **Sin secretos en el código:** no hay contraseñas, claves de API ni client secret. El ID de cliente se guarda en la app, no en los archivos de GitHub.
 - **Datos que se mandan a la hoja:** solo los campos del libro (título, autor, páginas, fechas, estado y cálculos) y de cada sesión (fecha, hora, páginas y minutos). Tu correo no se escribe en la hoja.
