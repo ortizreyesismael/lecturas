@@ -1,9 +1,9 @@
-# Mis Lecturas: guía de instalación (versión 2)
+# Mis Lecturas: guía de instalación (versión 3)
 
 Son 3 partes y se hacen **una sola vez**. Toma unos 20 minutos. Es más cómodo hacerlo desde una computadora, pero también se puede desde el celular con Chrome.
 
-Archivos de la app (los 8 se suben juntos):
-`index.html`, `app.js`, `config.js`, `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`
+Archivos de la app (los 13 se suben juntos):
+`index.html`, `app.js`, `config.js`, `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `inter-latin-400-normal.woff2`, `inter-latin-500-normal.woff2`, `inter-latin-600-normal.woff2`, `inter-latin-700-normal.woff2`, `Inter-OFL.txt`
 
 ---
 
@@ -14,7 +14,7 @@ Archivos de la app (los 8 se suben juntos):
    - Repository name: `lecturas`
    - Elige **Public**. GitHub Pages gratis lo requiere. Lo público es solo el código; **tus datos no**, porque viven en tu celular y en tu Drive.
    - Toca **Create repository**.
-3. En la página del repositorio toca **uploading an existing file**, arrastra o elige los 8 archivos y toca **Commit changes**.
+3. En la página del repositorio toca **uploading an existing file**, arrastra o elige los 13 archivos y toca **Commit changes**.
 4. Ve a **Settings** y luego **Pages**:
    - Source: **Deploy from a branch**
    - Branch: **main**, carpeta **/ (root)** y toca **Save**.
@@ -67,13 +67,26 @@ Esto le permite a la app iniciar sesión con tu Gmail y escribir en tu Drive. Lo
 
 ---
 
+## Novedades de la versión 3
+
+- **Estilo editorial neutro:** fondo gris claro (#F4F5F7), tarjetas blancas, vino para la acción principal y la sección activa, teal apagado para el progreso. Sin texturas ni fondos cálidos. Modo oscuro en grises neutros con los mismos acentos aclarados. Todo el texto cumple contraste AA.
+- **Hoy:** saludo arriba del título; tarjeta de meta diaria (minutos, porcentaje, barra, racha y lo que falta); "Continúa tu historia" con avance, páginas y tiempo restante, y el botón "Retomar lectura"; "También leyendo" con un botón para empezar cada libro.
+- **Estadísticas con dos vistas:** "Metas de lectura" (meta diaria y meta anual en tarjetas separadas, racha y logro, Ajustar metas y Recordatorios, libros terminados) y "Constancia semanal" (páginas de esta semana vs. tu promedio, gráfica de lunes a domingo con tu mejor día en vino, tu mejor momento, Ver desglose diario y ritmo por libro).
+- **Tipografía Inter incluida en la app:** se ve igual en cualquier teléfono y funciona sin internet; no se descarga de servicios externos (licencia libre SIL OFL, en `Inter-OFL.txt`).
+
+### Cómo actualizar a la versión 3
+
+1. En GitHub: **Add file → Upload files** y sube **los 13 archivos**. Son 5 más que antes: las 4 fuentes (`.woff2`) y su licencia. Deben quedar sueltos en la raíz.
+2. **Commit changes**, espera 1–2 minutos y confirma en `https://TU-USUARIO.github.io/lecturas/app.js` que diga `APP_VERSION = '3.0'`.
+3. Cierra la app por completo y ábrela dos veces. En **Cuenta**, abajo, debe decir **Mis Lecturas 3.0**. Tus datos y la conexión con Drive se conservan.
+
 ## Novedades de la versión 2
 
 - **Tiempo al segundo:** el cronómetro guarda el tiempo exacto (por ejemplo 33:33) y todos los cálculos lo usan. La captura manual es en minutos y segundos. Las sesiones de la versión 1 se quedan en minutos enteros.
 - **Gráficas:** tu velocidad a lo largo de cada libro, páginas por semana y comparación entre libros. Toca una barra o un punto para ver el detalle, o "Ver datos" para la tabla.
 - **Metas y racha:** minutos al día, libros al año, racha actual y mejor racha (pestaña Estadísticas).
 - **Notas y reseñas:** una nota opcional en cada sesión; estrellas y reseña al terminar un libro.
-- **Portadas automáticas:** al agregar un libro, búscalo por título o ISBN y se llenan solos el título, autor, páginas, ISBN y portada (vienen de Google Books). Revisa siempre la página final.
+- **Portadas automáticas:** al agregar un libro, búscalo por título o ISBN, o escribe el ISBN directamente en su campo, y se llenan solos el título, autor, páginas, ISBN y portada. Se consulta Google Books y, si no responde o no tiene el libro, Open Library. El ISBN puede ser de 10 o 13 dígitos, con o sin guiones; la app revisa que sea válido. Revisa siempre la página final.
 - **Lista "Por leer":** cada libro muestra cuánto te tomaría con tu ritmo promedio. Al darle ▶ pasa a "Leyendo".
 - **Recordatorio diario:** crea un evento diario con aviso en el Calendario de tu Samsung (archivo .ics), para que te llegue aunque la app esté cerrada.
 - **Hoja de Drive:** nuevas columnas (ISBN, calificación, reseña, duración h:mm:ss, segundos, nota). Se actualiza sola con la siguiente sincronización.
@@ -83,10 +96,10 @@ Esto le permite a la app iniciar sesión con tu Gmail y escribir en tu Drive. Lo
 1. En tu repositorio de GitHub toca **Add file** y luego **Upload files**.
 2. Sube **los 8 archivos** de la app (reemplazan a los anteriores). Con el nuevo diseño cambiaron también el ícono y los colores del manifiesto.
 3. Toca **Commit changes** y espera 1 o 2 minutos.
-4. En el celular, cierra la app por completo (desde apps recientes) y ábrela de nuevo. En **Cuenta**, abajo, debe decir **Mis Lecturas 2.2**. Si aún ves la anterior, ciérrala y ábrela otra vez.
+4. En el celular, cierra la app por completo (desde apps recientes) y ábrela de nuevo. En **Cuenta**, abajo, debe decir **Mis Lecturas 2.6**. Si aún ves la anterior, ciérrala y ábrela otra vez.
 5. Tus libros, sesiones y la conexión con Drive se conservan. En Google Cloud no hay que cambiar nada.
 
-## Diseño visual (versión 2.2)
+## Diseño visual (versión 2.6)
 
 - **Paleta cálida en tokens** (`index.html`, al inicio del estilo): fondo `#F6F2EA`, tarjetas `#ECE5D8`, texto `#262421`, texto secundario `#6B655C`, terracota `#B85D43` (acciones y progreso), salvia `#6E7F6B` (completados y confirmaciones), bordes `#D6CEC0`. El modo oscuro usa `#191715` / `#23201D` / `#E6DFD3`, con terracota `#D07A5E` y salvia `#93A48F` ajustadas para contraste. Cambia solo cuando el celular cambia de modo.
 - **Contraste:** el texto principal y el secundario cumplen el estándar AA. Terracota y salvia se usan solo en barras, íconos, estrellas y marcadores, nunca como texto pequeño. Los botones principales usan texto grande en negrita para que el blanco sobre terracota sea legible.
@@ -95,6 +108,15 @@ Esto le permite a la app iniciar sesión con tu Gmail y escribir en tu Drive. Lo
 - **Íconos de línea** en vez de emoji, para que todo respete la paleta.
 - **Navegación al estilo iPhone:** título grande en cada pestaña, botón "+" arriba a la derecha (en Leyendo y Por leer) y "‹ Atrás" en los detalles. La barra superior y la de pestañas se vuelven translúcidas al desplazarte.
 - **Estado de Drive discreto:** un pequeño ícono de nube arriba a la derecha, que solo aparece si conectaste Drive (tócalo para sincronizar). Si hay cambios pendientes o un error, aparece un punto en la nube y en la pestaña Cuenta.
+- **Tonos de identidad por libro:** petróleo, naranja quemado, vino y lima. Cada libro recibe uno al agregarlo (se reparten parejo) y lo usa en su portada, su barra de progreso y sus gráficas. Terracota queda solo para acciones. Paleta validada para daltonismo en modo claro y oscuro.
+- **Relieve en zigzag tono sobre tono (~5%)** solo en portadas sin imagen y estados vacíos; textos, campos y cifras siempre sobre fondo liso.
+- **Estilo luminoso (2.6):** tarjetas blanco cálido con borde fino sobre fondo marfil; vino para la acción principal ("Retomar lectura"), frambuesa y petróleo en los anillos, etiquetas de color en cada tarjeta de Estadísticas. La pestaña de inicio ahora se llama **Hoy**. Arriba: tu racha, un acceso al desglose de los últimos 7 días y el menú de opciones (sincronizar, agregar libro, metas, recordatorio, cuenta); si hay cambios sin guardar en Drive aparece un punto en ese menú.
+- **Inicio con bienvenida:** saludo según la hora y un anillo con tu meta de hoy; el libro que estás leyendo aparece destacado con una sola cifra grande (lo que te falta) y el botón "Seguir leyendo". Los demás libros van en filas compactas con un botón redondo para empezar.
+- **Detalle sin tablas:** lo que te falta en grande, traducido a sesiones ("≈ 7 sesiones de 30 min"), y el botón principal fijo abajo, al alcance del pulgar.
+- **Cronómetro:** anillo que se llena hacia tu meta del día y botones redondos grandes para pausar o terminar.
+- **Estadísticas en tarjetas deslizables:** desliza entre Meta y racha, Páginas por semana, Ritmo de lectura y Libros terminados (o toca los puntos). Cada tarjeta tiene un mensaje principal y una frase calculada con tus datos (tu momento más activo, si vas más rápido que la semana pasada, tu lectura más ágil). En Páginas por semana cada barra se divide por libro, con el color de cada uno; toca una barra para ver el detalle.
+- **Debajo de las tarjetas** cambia el bloque según la tarjeta: tu logro de constancia, el próximo hito de páginas del mes, tu tiempo de esta semana o tu tiempo total, con sus acciones (Editar metas, Recordatorio, Ver desglose diario, Compartir, Consejos de lectura).
+- **Respuesta al toque:** barras y anillos se llenan con animación (se desactiva si tu teléfono tiene "reducir movimiento"), las tarjetas responden al tocarlas y hay una vibración breve al empezar y al guardar.
 - **Textos breves:** Restante, Fin estimado, Ritmo y Leído. La explicación del cálculo está plegada en "¿Cómo se calcula?".
 
 ## Cómo se usa
@@ -123,7 +145,7 @@ En la hoja de Drive puedes ver, filtrar y hacer gráficas, pero **no cambies los
 ## Seguridad: qué hace la app y qué no
 
 - **Permisos:** solo `drive.file`. No lee Gmail, no ve el resto de tu Drive y no pide tu perfil.
-- **Búsqueda de portadas:** se hace en Google Books sin tu cuenta ni tu token; solo se envía el título o ISBN que escribes. Las portadas solo se aceptan de los servidores de Google Books.
+- **Búsqueda de libros:** se hace en Google Books y Open Library sin tu cuenta ni tu token; solo se envía el título o ISBN que escribes. Las portadas solo se aceptan de esos servicios.
 - **Token de acceso:** vive solo en la memoria de la app y dura 1 hora. **Nunca** se guarda en el celular. Al cerrar la app desaparece y Google entrega uno nuevo cuando hace falta. No se usan tokens de larga duración (refresh tokens).
 - **Sin secretos en el código:** no hay contraseñas, claves de API ni client secret. El ID de cliente se guarda en la app, no en los archivos de GitHub.
 - **Datos que se mandan a la hoja:** solo los campos del libro (título, autor, páginas, fechas, estado y cálculos) y de cada sesión (fecha, hora, páginas y minutos). Tu correo no se escribe en la hoja.
