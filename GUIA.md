@@ -1,0 +1,103 @@
+# Mis Lecturas: guía de instalación
+
+Son 3 partes y se hacen **una sola vez**. Toma unos 20 minutos. Es más cómodo hacerlo desde una computadora, pero también se puede desde el celular con Chrome.
+
+Archivos de la app (los 8 se suben juntos):
+`index.html`, `app.js`, `config.js`, `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`
+
+---
+
+## Parte 1: Publicar la app en GitHub Pages (gratis)
+
+1. Entra a **github.com** y crea una cuenta (o inicia sesión).
+2. Arriba a la derecha toca **+** y luego **New repository**.
+   - Repository name: `lecturas`
+   - Elige **Public**. GitHub Pages gratis lo requiere. Lo público es solo el código; **tus datos no**, porque viven en tu celular y en tu Drive.
+   - Toca **Create repository**.
+3. En la página del repositorio toca **uploading an existing file**, arrastra o elige los 8 archivos y toca **Commit changes**.
+4. Ve a **Settings** y luego **Pages**:
+   - Source: **Deploy from a branch**
+   - Branch: **main**, carpeta **/ (root)** y toca **Save**.
+5. Espera 1 o 2 minutos. Tu app quedará en:
+   `https://TU-USUARIO.github.io/lecturas/`
+
+---
+
+## Parte 2: Crear el "ID de cliente" de Google
+
+Esto le permite a la app iniciar sesión con tu Gmail y escribir en tu Drive. Los nombres de los menús pueden variar un poco.
+
+1. Entra a **console.cloud.google.com** con tu Gmail y acepta los términos.
+2. Arriba toca el selector de proyecto, luego **Proyecto nuevo**. Ponle de nombre `Mis Lecturas` y toca **Crear**. Asegúrate de que quede seleccionado.
+3. **Activa las dos APIs.** Ve a ☰ **APIs y servicios** y luego **Biblioteca**:
+   - Busca **Google Sheets API** y toca **Habilitar**.
+   - Busca **Google Drive API** y toca **Habilitar**.
+   - **No** habilites la Gmail API: la app no lee tu correo.
+4. **Configura la pantalla de consentimiento.** Ve a ☰ **Google Auth Platform** (o "Pantalla de consentimiento de OAuth") y toca **Comenzar**:
+   - Nombre de la app: `Mis Lecturas`. Correo de asistencia: tu Gmail.
+   - Público: **Externo**.
+   - Correo de contacto: tu Gmail. Acepta y toca **Crear**.
+5. **Limita los permisos.** En **Acceso a datos** (Data access), toca **Agregar o quitar permisos** y marca **solo**:
+   `.../auth/drive.file`, que permite ver, editar, crear y borrar solo los archivos de Drive que usas con esta app.
+   No agregues `drive`, `drive.readonly`, `spreadsheets` ni ningún permiso de Gmail. Toca **Guardar**.
+6. **Agrégate como usuario de prueba.** En **Público** (Audience), en "Usuarios de prueba", toca **Add users** y escribe tu Gmail.
+7. **Crea el cliente.** En **Clientes**, toca **Crear cliente**:
+   - Tipo de aplicación: **Aplicación web**
+   - **Orígenes autorizados de JavaScript**, toca Agregar URI:
+     `https://TU-USUARIO.github.io`
+     (sin `/lecturas` y sin diagonal al final)
+   - **URIs de redireccionamiento autorizados:** déjalo vacío, no se usa.
+   - Toca **Crear**.
+8. Copia el **ID de cliente**. Termina en `.apps.googleusercontent.com`.
+   - El ID de cliente **no es secreto**: es un identificador público de la app. Aun así, no lo escribas en el código; pégalo dentro de la app (Parte 3).
+   - Google también te mostrará un **"Secreto del cliente"** (client secret). **No lo uses ni lo copies a ningún lado**: esta app no lo necesita.
+   - Tampoco necesitas crear una **clave de API** (API key).
+
+---
+
+## Parte 3: Instalar en tu Galaxy S25 Ultra
+
+1. Abre **Chrome** en tu celular y entra a `https://TU-USUARIO.github.io/lecturas/`.
+2. Ve a la pestaña **Cuenta**, pega el ID de cliente y toca **Guardar**.
+3. Toca **Conectar con Google** y elige tu Gmail.
+   - Verás un aviso de que **"Google no verificó esta app"**. Es normal, porque la app es tuya y no está publicada para otras personas. Toca **Continuar**.
+   - Acepta el único permiso que pide: los archivos de Drive que crea esta app. No puede ver tu correo ni el resto de tu Drive. Si desmarcas el permiso, la app te avisará y no podrá guardar en Drive.
+4. Se creará la hoja **"Registro de lectura"** en tu Drive.
+5. En Chrome toca **⋮** y luego **Agregar a pantalla principal** (o **Instalar app**). Listo: queda con su ícono como cualquier app.
+
+---
+
+## Cómo se usa
+
+- **＋ Agregar libro:** título, autor y la página donde empieza y termina el texto.
+- **▶ Empezar a leer:** arranca el cronómetro. Puedes bloquear el celular y el tiempo sigue contando.
+- **⏹ Terminar sesión:** escribes la página donde te quedaste y se guarda. La página inicial se llena sola.
+- **＋ Sesión manual:** por si se te olvidó el cronómetro.
+- Toca una sesión para corregirla o eliminarla.
+- Después de cada cambio, la app actualiza tu hoja en Drive. El indicador de arriba muestra **✓ En Drive**, o **↻ Pendiente** si estabas sin internet; si está pendiente, tócalo para sincronizar.
+
+### ¿Cómo calcula "Te faltan"?
+- Al empezar un libro usa tu ritmo en **libros anteriores**.
+- Cada página que lees le da más peso al **ritmo real de ese libro**. Por ejemplo, a las 50 páginas pesan igual el libro y tu historial, y a las 150 el libro ya pesa 75%.
+- Las **sesiones recientes cuentan más** que las viejas: una de hace 2 semanas pesa la mitad.
+- **"Terminarías"** usa cuántos minutos al día le dedicas a ese libro.
+
+### Si cambias de celular
+Instala la app en el nuevo, conecta tu misma cuenta de Google y la app recupera todo desde tu hoja de Drive.
+
+### Para que nada se rompa
+En la hoja de Drive puedes ver, filtrar y hacer gráficas, pero **no cambies los nombres de las pestañas ni de los encabezados**. La app reescribe la hoja con cada sincronización, así que las correcciones se hacen en la app.
+
+---
+
+## Seguridad: qué hace la app y qué no
+
+- **Permisos:** solo `drive.file`. No lee Gmail, no ve el resto de tu Drive y no pide tu perfil.
+- **Token de acceso:** vive solo en la memoria de la app y dura 1 hora. **Nunca** se guarda en el celular. Al cerrar la app desaparece y Google entrega uno nuevo cuando hace falta. No se usan tokens de larga duración (refresh tokens).
+- **Sin secretos en el código:** no hay contraseñas, claves de API ni client secret. El ID de cliente se guarda en la app, no en los archivos de GitHub.
+- **Datos que se mandan a la hoja:** solo los campos del libro (título, autor, páginas, fechas, estado y cálculos) y de cada sesión (fecha, hora, páginas y minutos). Tu correo no se escribe en la hoja.
+- **Protección de la hoja:** los textos se envían como texto plano. Si un título empieza con `=`, se guarda como texto y no como fórmula.
+- **Registros de error:** solo muestran un código genérico (por ejemplo `HTTP_403`). Nunca imprimen tokens, correos, títulos ni respuestas de Google.
+- **Política de seguridad del navegador (CSP):** la app solo puede cargar código propio y la librería oficial de inicio de sesión de Google, y solo puede conectarse a los servidores de Google Sheets y Drive.
+- **Respaldos importados:** se aceptan solo los campos conocidos, con tipos y rangos válidos; lo demás se descarta.
+- **Borrar todo:** en Cuenta, "Borrar todos los datos de este celular". Para quitarle el acceso a la app desde Google: myaccount.google.com, luego Seguridad, luego "Apps de terceros con acceso a tu cuenta".
