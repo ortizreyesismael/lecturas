@@ -67,6 +67,12 @@ Esto le permite a la app iniciar sesión con tu Gmail y escribir en tu Drive. Lo
 
 ---
 
+## Novedades de la versión 3.1
+
+- **Insights de tu lectura:** en Estadísticas, arriba, tarjetas deslizables con mensajes calculados con tus datos: si lees más rápido que la semana pasada, qué día lees más, cuándo terminarías tu libro actual, cuántos de los últimos 14 días leíste, cómo vas con tu meta anual y cuál es tu lectura más ágil. Solo aparecen los que tienen datos suficientes.
+- **Insight del día en Hoy:** una tarjeta pequeña que cambia cada día y te lleva a los insights.
+- Para actualizar desde la 3.0 basta subir `index.html`, `app.js` y `sw.js` (subir los 13 también funciona). En Cuenta debe decir **Mis Lecturas 3.1**.
+
 ## Novedades de la versión 3
 
 - **Estilo editorial neutro:** fondo gris claro (#F4F5F7), tarjetas blancas, vino para la acción principal y la sección activa, teal apagado para el progreso. Sin texturas ni fondos cálidos. Modo oscuro en grises neutros con los mismos acentos aclarados. Todo el texto cumple contraste AA.

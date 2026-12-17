@@ -2,7 +2,7 @@
 /* =====================================================================
    Mis Lecturas · versión 2
    ===================================================================== */
-const APP_VERSION = '3.0';
+const APP_VERSION = '3.1';
 const STORE = 'mislecturas.v1';      // misma clave que la v1: los datos se migran solos
 const K_PRIOR = 50;                  // páginas a partir de las cuales el libro actual pesa igual que tu historial
 const HALF_LIFE_DAYS = 14;           // una sesión de hace 14 días pesa la mitad que una de hoy
@@ -553,7 +553,7 @@ function viewHome(){
   const reading=S.books.filter(b=>b.status==='reading').sort((a,b)=>lastActivity(b)-lastActivity(a));
   if(!reading.length)return (S.sessions.length?todayHero():'')+emptyState('book','Tu próxima historia empieza aquí','Agrega el libro que estás leyendo y te diré cuánto te falta.','addBook','Agregar libro');
   const [first,...rest]=S.timer?[bookById(S.timer.bookId)||reading[0],...reading.filter(b=>b.id!==S.timer.bookId)]:reading;
-  return todayHero()+`<h3>Continúa tu historia</h3>`+featuredCard(first)+(rest.length?`<h3>También leyendo</h3><div class="group">${rest.map(b=>compactRow(b)).join('')}</div>`:'')
+  return todayHero()+insightTeaser()+`<h3>Continúa tu historia</h3>`+featuredCard(first)+(rest.length?`<h3>También leyendo</h3><div class="group">${rest.map(b=>compactRow(b)).join('')}</div>`:'')
     +`<button class="addrow" data-act="addBook">${icon('plus')}Agregar otro libro</button>`;
 }
 function viewToRead(){
@@ -697,6 +697,62 @@ function stackedWeeks(D){
     g+=`<rect class="c-hit" x="${pl+i*slot}" y="0" width="${slot}" height="${H}" data-tip="${esc(`Semana del ${fmtDM(wk)}: ${a.p} págs${names?' — '+names:''}`)}"/>`});
   return `<svg class="svgc" viewBox="0 0 ${CW} ${H}" role="img" aria-label="Páginas por semana, últimas 12 semanas">${g}</svg>`;
 }
+/* ================= Insights: mensajes calculados con tus datos =================
+   Cada insight aparece solo si hay datos suficientes para afirmarlo. */
+const WD_ES=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+function insightsList(){
+  const out=[];if(!S.sessions.length)return out;
+  const D=statsData(),now=Date.now(),g=S.settings.goals;
+  // 1 · Ritmo: esta semana vs la anterior
+  if(D.p1&&D.p0){const t=pctTxt(D.p0,D.p1);if(Math.abs(t)>=3){const mx=Math.max(D.p0,D.p1);
+    out.push({label:'Tu ritmo',tone:'wine',head:t>0?`Esta semana lees un ${t}% más rápido`:`Esta semana vas un ${-t}% más pausado`,
+      viz:`<div class="iv-cmp"><div><span>Semana pasada</span><span class="num">${fmtPace(D.p0)}</span></div><div class="bar teal"><span style="width:${Math.round(D.p0/mx*100)}%"></span></div>
+        <div><span>Esta semana</span><span class="num">${fmtPace(D.p1)}</span></div><div class="bar wine"><span style="width:${Math.round(D.p1/mx*100)}%"></span></div></div>`,
+      line:t>0?'Barra más corta = más rápido. Mantener sesiones seguidas suele ayudar.':'Ir más despacio también cuenta: a veces el libro lo pide.'})}}
+  // 2 · Día favorito (por tiempo leído)
+  const byWd=[0,0,0,0,0,0,0];for(const x of S.sessions)byWd[new Date(x.start).getDay()]+=x.seconds;
+  const activeDays=byWd.filter(v=>v>0).length;
+  if(activeDays>=3){const order=[1,2,3,4,5,6,0],mx=Math.max(...byWd),bi=byWd.indexOf(mx),part=D.best?D.best[0].split('|')[1]:null;
+    out.push({label:'Tu momento',tone:'petrol',head:`Lees más los ${DAYS_ES[bi]}${part&&+D.best[0].split('|')[0]===bi?` por la ${part}`:''}`,
+      viz:`<div class="iv-wd">${order.map(i=>`<div class="${i===bi?'best':''}"><div class="b" style="height:${Math.max(4,Math.round(byWd[i]/mx*64))}px"></div><span>${'DLMXJVS'[i]}</span></div>`).join('')}</div>`,
+      line:`Ese día acumulas ${fmtDur(mx/60)} de lectura en total. Un buen día para libros densos.`})}
+  // 3 · Proyección del libro actual
+  const cur=S.books.filter(b=>b.status==='reading').sort((a,b)=>lastActivity(b)-lastActivity(a))[0];
+  if(cur){const p=predict(cur),pct=Math.round(progress(cur)*100);
+    if(p.finish&&p.remMin!=null){out.push({label:'Proyección',tone:'ochre',head:`Terminarías ${cur.title} el ${new Date(p.finish).toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'short'})}`,
+      viz:`<div class="bar teal lg"><span style="width:${pct}%"></span></div><div class="prow"><span>Pág. ${Math.max(currentPage(cur),cur.startPage-1)} de ${cur.endPage}</span><span>~${fmtDur(p.remMin)} restantes</span></div>`,
+      line:`Si lees ~${fmtDur(p.daily)} al día de este libro, como hasta ahora.`})}}
+  // 4 · Constancia: últimos 14 días
+  const days=new Set(S.sessions.map(x=>dateKey(x.start)));const last14=[];for(let k=13;k>=0;k--){const d=addDays(startOfDay(now),-k);last14.push({d,on:days.has(dateKey(d))})}
+  const n14=last14.filter(x=>x.on).length;
+  if(n14>=2)out.push({label:'Constancia',tone:'sage',head:`Leíste ${n14} de los últimos 14 días`,
+    viz:`<div class="iv-days">${last14.map((x,i)=>`<span class="${x.on?'on':''}${i===13?' today':''}" title="${fmtDM(x.d)}"></span>`).join('')}</div><div class="prow"><span>${fmtDM(last14[0].d)}</span><span>Hoy</span></div>`,
+    line:n14>=10?'Un hábito sólido: casi todos los días tienen su sesión.':n14>=6?'Vas bien: un día más por semana marca la diferencia.':'Sesiones cortas pero diarias construyen el hábito más rápido.'});
+  // 5 · Meta anual
+  const ys=yearStats();if(g.yearBooks&&ys.projected!=null&&ys.done>0){const ok=ys.projected>=g.yearBooks;
+    out.push({label:'Tu año',tone:'petrol',head:ok?`A este paso superas tu meta: ~${ys.projected} libros en ${ys.y}`:`A este paso cerrarías ${ys.y} con ~${plural(ys.projected,'libro','libros')}`,
+      viz:`<div class="iv-row">${ring(ys.done/g.yearBooks,{size:84,stroke:9,cls:'tealr',inner:`<b>${ys.done}</b><small>de ${g.yearBooks}</small>`})}<p class="muted sm">${ok?'Vas adelantado respecto a tu meta anual.':`Te faltarían ${plural(Math.max(0,g.yearBooks-ys.projected),'libro','libros')} para tu meta de ${g.yearBooks}.`}</p></div>`,
+      line:'La proyección usa los libros terminados en lo que va del año.'})}
+  // 6 · Libro más ágil
+  const list=S.books.map(b=>({b,p:predict(b)})).filter(x=>x.p.P>=20).sort((a,c)=>a.p.avg-c.p.avg);
+  if(list.length>=2){const f=list[0],sl=list[list.length-1],dif=Math.round((sl.p.avg-f.p.avg)/sl.p.avg*100);   // % menos de tiempo por página
+    out.push({label:'Tus libros',tone:'wine',head:`${f.b.title} es tu lectura más ágil`,
+      viz:`<div class="iv-cmp"><div><span>${esc(f.b.title)}</span><span class="num">${fmtPace(f.p.avg)}</span></div><div class="bar teal"><span style="width:${Math.round(f.p.avg/sl.p.avg*100)}%"></span></div>
+        <div><span>${esc(sl.b.title)}</span><span class="num">${fmtPace(sl.p.avg)}</span></div><div class="bar wine"><span style="width:100%"></span></div></div>`,
+      line:dif>=10?`Te toma un ${dif}% menos de tiempo por página que ${sl.b.title}: el estilo de cada libro cambia tu ritmo.`:'Tu ritmo es parejo entre libros.'})}
+  return out;
+}
+function insightsDeck(){
+  const L=insightsList();if(!L.length)return '';statsIdx=Math.min(statsIdx,L.length-1);
+  return `<h3 class="first">Insights de tu lectura</h3>
+    <div class="deck" id="deck" role="region" aria-roledescription="carrusel" aria-label="Insights de tu lectura">${L.map((x,i)=>`<section class="flash card ins" role="group" aria-roledescription="tarjeta" aria-label="${i+1} de ${L.length}: ${esc(x.label)}">
+      <span class="label ${x.tone}">${esc(x.label)}</span><p class="fh">${esc(x.head)}</p><div class="iv">${x.viz}</div><p class="fi">${esc(x.line)}</p></section>`).join('')}</div>
+    ${L.length>1?`<div class="dots" role="tablist">${L.map((x,i)=>`<button class="dot-b${i===statsIdx?' on':''}" data-act="statsGo" data-id="${i}" role="tab" aria-selected="${i===statsIdx}" aria-label="Insight ${i+1}: ${esc(x.label)}"></button>`).join('')}</div>`:''}`;
+}
+function insightTeaser(){
+  const L=insightsList();if(!L.length)return '';const x=L[new Date().getDate()%L.length];
+  return `<section class="card teaser" data-act="goStats"><div class="grow"><span class="label ${x.tone}">Insight · ${esc(x.label)}</span><b>${esc(x.head)}</b></div>${icon('back','chev')}</section>`;
+}
 function statsSeg(active){
   return `<div class="seg-nav" role="tablist" aria-label="Vista de estadísticas">
     <a href="#/estadisticas" role="tab" aria-selected="${active==='metas'}" class="${active==='metas'?'on':''}">Metas de lectura</a>
@@ -713,7 +769,7 @@ function goalCardBig(kind){
 }
 function viewStats(sub){
   if(!S.sessions.length&&!S.books.some(b=>b.status==='finished'))return emptyState('chart','Tus estadísticas aparecerán aquí','Registra tu primera sesión y verás tus metas, tu racha y tu semana.','goHome','Ir a Hoy');
-  return statsSeg(sub)+(sub==='constancia'?viewConstancia():viewMetas());
+  return insightsDeck()+`<h3>Tus números</h3>`+statsSeg(sub)+(sub==='constancia'?viewConstancia():viewMetas());
 }
 function viewMetas(){
   const st=streaks();
@@ -774,12 +830,12 @@ function initDeck(){
   const d=$('#deck');if(!d)return;const cards=[...d.children];
   const step=()=>cards.length>1?cards[1].offsetLeft-cards[0].offsetLeft:d.clientWidth;
   d.scrollLeft=statsIdx*step();
-  const sync=i=>{if(i===statsIdx&&$('#statsCtx').dataset.i==String(i))return;statsIdx=i;
+  const sync=i=>{const cx=$('#statsCtx');if(i===statsIdx&&(!cx||cx.dataset.i==String(i)))return;statsIdx=i;
     document.querySelectorAll('.dot-b').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-selected',k===i)});
-    const c=$('#statsCtx');c.innerHTML=ctxHtml(statsCtx[i]);c.dataset.i=i;const eb=$('#deckEyebrow');if(eb)eb.textContent=EYEBROWS[i]||'';
+    const c=$('#statsCtx');if(!c)return;c.innerHTML=ctxHtml(statsCtx[i]);c.dataset.i=i;const eb=$('#deckEyebrow');if(eb)eb.textContent=EYEBROWS[i]||'';
     c.classList.remove('swap');void c.offsetWidth;if(!prefersReduced())c.classList.add('swap')};
   let t;d.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>sync(Math.max(0,Math.min(cards.length-1,Math.round(d.scrollLeft/step())))),60)},{passive:true});
-  $('#statsCtx').dataset.i=statsIdx;
+  const cx=$('#statsCtx');if(cx)cx.dataset.i=statsIdx;
 }
 function statsGo(i){const d=$('#deck');if(!d)return;i=+i;const cards=[...d.children];
   d.scrollTo({left:cards[i].offsetLeft-cards[0].offsetLeft,behavior:prefersReduced()?'auto':'smooth'})}
